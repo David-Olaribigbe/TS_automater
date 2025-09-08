@@ -2,7 +2,7 @@
 // OpenProject Work Package Actions
 // Implements CRUD operations for work packages
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteWorkPackage = exports.updateWorkPackage = exports.createWorkPackage = exports.getWorkPackage = exports.listWorkPackages = void 0;
+exports.deleteWorkPackage = exports.updateWorkPackage = exports.createWorkPackageInProject = exports.createWorkPackage = exports.getWorkPackage = exports.listWorkPackages = void 0;
 const spectral_1 = require("@prismatic-io/spectral");
 const client_1 = require("../client");
 const util_1 = require("../util");
@@ -182,12 +182,113 @@ exports.getWorkPackage = (0, spectral_1.action)({
 });
 /**
  * Create Work Package action
- * Creates a new work package
+ * Creates a new work package using raw request body
  */
 exports.createWorkPackage = (0, spectral_1.action)({
     display: {
         label: "Create Work Package",
-        description: "Create a new work package in OpenProject",
+        description: "Create a new work package in OpenProject using a raw request body (POST /work_packages)",
+    },
+    inputs: {
+        connection: (0, spectral_1.input)({
+            label: "Connection",
+            type: "connection",
+            required: true,
+        }),
+        requestBody: (0, spectral_1.input)({
+            label: "Work Package Request Body",
+            type: "text",
+            required: true,
+            comments: "Complete work package data in JSON format. Must include subject, project, and type links.",
+            placeholder: JSON.stringify({
+                subject: "Fix navigation bug",
+                description: {
+                    raw: "The navigation menu is not working properly on mobile devices",
+                    format: "markdown"
+                },
+                _links: {
+                    project: { href: "/api/v3/projects/123" },
+                    type: { href: "/api/v3/types/1" },
+                    status: { href: "/api/v3/statuses/1" },
+                    priority: { href: "/api/v3/priorities/2" },
+                    assignee: { href: "/api/v3/users/42" }
+                },
+                startDate: "2024-01-15",
+                dueDate: "2024-01-30",
+                estimatedTime: "PT8H"
+            }, null, 2),
+            example: JSON.stringify({
+                subject: "Example work package",
+                _links: {
+                    project: { href: "/api/v3/projects/123" },
+                    type: { href: "/api/v3/types/1" }
+                }
+            }, null, 2),
+        }),
+    },
+    perform: async (context, { connection, requestBody, }) => {
+        try {
+            const client = await (0, client_1.createOpenProjectClient)(connection);
+            // Parse the request body JSON
+            let workPackageData;
+            try {
+                workPackageData = JSON.parse(requestBody);
+            }
+            catch (parseError) {
+                throw new Error(`Invalid JSON in request body: ${parseError instanceof Error ? parseError.message : 'Unknown parsing error'}`);
+            }
+            // Validate required fields
+            if (!workPackageData.subject) {
+                throw new Error("Request body must include 'subject' field");
+            }
+            if (!workPackageData._links?.project?.href) {
+                throw new Error("Request body must include '_links.project.href' field");
+            }
+            if (!workPackageData._links?.type?.href) {
+                throw new Error("Request body must include '_links.type.href' field");
+            }
+            // Make the API call
+            const response = await client.post("/work_packages", workPackageData);
+            const parsedResponse = (0, util_1.parseHalJsonResponse)(response.data);
+            // Extract project ID from the links for logging
+            const projectHref = workPackageData._links.project.href;
+            const projectId = projectHref.split('/').pop();
+            context.logger.info("Successfully created work package", {
+                workPackageId: parsedResponse.data.id,
+                subject: parsedResponse.data.subject,
+                projectId,
+                endpoint: "POST /work_packages",
+                requestBodySize: requestBody.length,
+            });
+            return {
+                data: {
+                    ...parsedResponse.data,
+                    requestMetadata: {
+                        endpoint: "POST /work_packages",
+                        requestBodyUsed: true,
+                        parsedFields: {
+                            subject: workPackageData.subject,
+                            hasDescription: !!workPackageData.description,
+                            hasLinks: !!workPackageData._links,
+                            linkCount: Object.keys(workPackageData._links || {}).length,
+                        },
+                    },
+                },
+            };
+        }
+        catch (error) {
+            (0, util_1.handleOpenProjectError)(error, context.logger, "Create Work Package");
+        }
+    },
+});
+/**
+ * Create Work Package in Project action
+ * Creates a new work package using the project-scoped endpoint
+ */
+exports.createWorkPackageInProject = (0, spectral_1.action)({
+    display: {
+        label: "Create Work Package in Project",
+        description: "Create a new work package in a specific project using the project-scoped endpoint (POST /projects/{projectId}/work_packages)",
     },
     inputs: {
         connection: (0, spectral_1.input)({
@@ -273,10 +374,10 @@ exports.createWorkPackage = (0, spectral_1.action)({
     perform: async (context, { connection, projectId, typeId, subject, description, statusId, priorityId, assigneeId, startDate, dueDate, estimatedTime, }) => {
         try {
             const client = await (0, client_1.createOpenProjectClient)(connection);
+            // Build work package data - no need for project link since it's in the URL
             const workPackageData = {
                 subject: subject,
                 _links: {
-                    project: { href: `/api/v3/projects/${projectId}` },
                     type: { href: `/api/v3/types/${typeId}` },
                 },
             };
@@ -310,19 +411,21 @@ exports.createWorkPackage = (0, spectral_1.action)({
             if (estimatedTime) {
                 workPackageData.estimatedTime = estimatedTime;
             }
-            const response = await client.post("/work_packages", workPackageData);
+            // Use project-scoped endpoint: POST /projects/{projectId}/work_packages
+            const response = await client.post(`/projects/${projectId}/work_packages`, workPackageData);
             const parsedResponse = (0, util_1.parseHalJsonResponse)(response.data);
-            context.logger.info("Successfully created work package", {
+            context.logger.info("Successfully created work package in project", {
                 workPackageId: parsedResponse.data.id,
                 subject: parsedResponse.data.subject,
                 projectId,
+                endpoint: `POST /projects/${projectId}/work_packages`,
             });
             return {
                 data: parsedResponse.data,
             };
         }
         catch (error) {
-            (0, util_1.handleOpenProjectError)(error, context.logger, "Create Work Package");
+            (0, util_1.handleOpenProjectError)(error, context.logger, "Create Work Package in Project");
         }
     },
 });

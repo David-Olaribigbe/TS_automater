@@ -13,7 +13,7 @@ import { actions } from "./actions";
 export default component({
   key: "openproject",
   display: {
-    label: "OpenProject",
+    label: "OpenProject - INTERNAL",
     description:
       "Integrate with OpenProject API v3 to manage projects, work packages, users, and time tracking",
     iconPath: "icon.png",

@@ -94,18 +94,52 @@ export const validateOpenProjectConnection = async (
   } catch (error) {
     // Log error for debugging but don't expose sensitive information
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const errorCode = (error as any)?.code || "UNKNOWN";
     
-    // Provide helpful guidance for SSL certificate issues
+    // Provide specific guidance based on error type
     if (errorMessage.includes('certificate') || errorMessage.includes('CERT_') || errorMessage.includes('self-signed')) {
       console.error(
         "OpenProject connection validation failed due to SSL certificate issue:",
         errorMessage,
         "\nHint: If your OpenProject instance uses self-signed certificates, enable 'Allow Self-Signed SSL Certificates' in your connection configuration."
       );
+    } else if (errorMessage.includes('ENOTFOUND') || errorCode === 'ENOTFOUND') {
+      console.error(
+        "OpenProject connection validation failed - DNS resolution error:",
+        errorMessage,
+        "\nThis typically means:",
+        "\n1. The URL cannot be resolved from Prismatic's cloud environment",
+        "\n2. Your OpenProject instance may be on a private network not accessible from the internet",
+        "\n3. There may be firewall or VPN restrictions",
+        "\nPossible solutions:",
+        "\n- Ensure your OpenProject instance is accessible from the public internet",
+        "\n- Check if you need to whitelist Prismatic's IP ranges",
+        "\n- Verify the URL is correct and publicly resolvable",
+        "\n- Consider using a public domain name or VPN tunnel if your instance is private"
+      );
+    } else if (errorMessage.includes('ECONNREFUSED') || errorCode === 'ECONNREFUSED') {
+      console.error(
+        "OpenProject connection validation failed - Connection refused:",
+        errorMessage,
+        "\nThis typically means:",
+        "\n1. The server is not accepting connections on the specified port",
+        "\n2. There may be a firewall blocking the connection",
+        "\n3. The service may not be running"
+      );
+    } else if (errorMessage.includes('timeout') || errorMessage.includes('ETIMEDOUT') || errorCode === 'ETIMEDOUT') {
+      console.error(
+        "OpenProject connection validation failed - Timeout:",
+        errorMessage,
+        "\nThis typically means:",
+        "\n1. The server is taking too long to respond",
+        "\n2. There may be network latency issues",
+        "\n3. The server may be overloaded"
+      );
     } else {
       console.error(
         "OpenProject connection validation failed:",
         errorMessage,
+        "\nError code:", errorCode
       );
     }
     

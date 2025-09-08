@@ -88,9 +88,28 @@ export declare const getWorkPackage: import("@prismatic-io/spectral").ActionDefi
 }, import("@prismatic-io/spectral").ConfigVarResultCollection, boolean, any>;
 /**
  * Create Work Package action
- * Creates a new work package
+ * Creates a new work package using raw request body
  */
 export declare const createWorkPackage: import("@prismatic-io/spectral").ActionDefinition<{
+    connection: {
+        label: string;
+        type: "connection";
+        required: true;
+    };
+    requestBody: {
+        label: string;
+        type: "text";
+        required: true;
+        comments: string;
+        placeholder: string;
+        example: string;
+    };
+}, import("@prismatic-io/spectral").ConfigVarResultCollection, boolean, any>;
+/**
+ * Create Work Package in Project action
+ * Creates a new work package using the project-scoped endpoint
+ */
+export declare const createWorkPackageInProject: import("@prismatic-io/spectral").ActionDefinition<{
     connection: {
         label: string;
         type: "connection";

@@ -1,65 +1,16 @@
 // OpenProject Actions
-// Exports all implemented OpenProject actions
+// Single raw request action for maximum flexibility
 
-// Work Package Actions
-import {
-  listWorkPackages,
-  getWorkPackage,
-  createWorkPackage,
-  updateWorkPackage,
-  deleteWorkPackage,
-} from "./workPackages";
-
-// Project Actions
-import {
-  listProjects,
-  getProject,
-  createProject,
-  updateProject,
-} from "./projects";
-
-// User Actions
-import {
-  listUsers,
-  getUser,
-  getCurrentUser,
-  createUser,
-  updateUser,
-} from "./users";
-// import { listTimeEntries, getTimeEntry, createTimeEntry, updateTimeEntry } from "./timeEntries";
-// import { listActivities, getActivity } from "./activities";
+// Raw Request Action
+import { buildRawRequestAction } from "@prismatic-io/spectral/dist/clients/http";
+import { makeRawRequest } from "./rawRequest";
 
 /**
- * Export all OpenProject actions
+ * Export OpenProject raw request action
+ * This single action can handle all OpenProject API endpoints
  */
 export const actions = {
-  // Work Package Actions
-  listWorkPackages,
-  getWorkPackage,
-  createWorkPackage,
-  updateWorkPackage,
-  deleteWorkPackage,
-
-  // Project Actions
-  listProjects,
-  getProject,
-  createProject,
-  updateProject,
-
-  // User Actions
-  listUsers,
-  getUser,
-  getCurrentUser,
-  createUser,
-  updateUser,
-
-  // Time Entry Actions
-  // listTimeEntries,
-  // getTimeEntry,
-  // createTimeEntry,
-  // updateTimeEntry,
-
-  // Activity Actions
-  // listActivities,
-  // getActivity,
+  // Raw HTTP Request
+  rawRequest: buildRawRequestAction("https://project.team.luminance.com"),
+  makeRawRequest
 };
